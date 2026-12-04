@@ -9,6 +9,13 @@ pub fn part1() {
     println!("{:?}", instruction_count);
 }
 
+pub fn part2() {
+    let barcodes = read_barcodes();
+    let long_barcode: Vec<_> = barcodes.into_iter().flatten().collect();
+    let barcode_instruction_length = calc_instruction_length(&long_barcode);
+    println!("{:?}", barcode_instruction_length);
+}
+
 fn calc_instruction_length(barcode: &[i64]) -> i64 {
     // approach: try each possible length of instruction. split the barcode into classes
     // indexed by class_offset, class_offset + class_index * instruction_length for all

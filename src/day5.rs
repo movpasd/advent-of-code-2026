@@ -16,11 +16,11 @@ pub fn part1() {
         for combo in itertools::repeat_n(buttons.iter(), combo_length).multi_cartesian_product() {
             let sequence = combo.iter().map(|b| b.to_string()).join("\t");
 
-            let mut vm = vm::Vm::new(0, i64::MAX);
+            let mut current_value = 0;
             for &button in combo.iter() {
-                vm.apply(button);
+                current_value = hit_button(button, current_value, i64::MAX);
             }
-            let output = vm.state();
+            let output = current_value;
             reachable_numbers.entry(output).or_insert(sequence.clone());
 
             println!("{sequence}\t -> {output}");
@@ -35,7 +35,17 @@ pub fn part1() {
     println!("total: {total}");
 }
 
-fn part2() {}
+pub fn part2() {
+    // let buttons = {
+    //     let mut parser = parser::Parser::new();
+    //     parser.add_source(&std::fs::read("./data/day5_input.txt").unwrap());
+    //     parser.consume_program();
+    //     parser.buttons().to_vec()
+    // };
+
+    // let mut numbers_hit = std::collections::HashSet::<i64>::new();
+    // let mut current_stack = Vec::<Button>::new();
+}
 
 #[derive(Debug, Clone)]
 enum Button {
@@ -59,45 +69,27 @@ impl std::fmt::Display for Button {
     }
 }
 
-mod vm {
-    use super::Button;
-
-    pub struct Vm {
-        state: i64,
-        display_max: i64,
-    }
-    impl Vm {
-        pub fn new(init_state: i64, display_max: i64) -> Self {
-            Self {
-                state: init_state,
-                display_max,
-            }
+fn hit_button(button: &Button, current_value: i64, display_max: i64) -> i64 {
+    let next_value = match button {
+        Button::Append(n) => current_value * 10 + n,
+        Button::Multiply(n) => current_value * n,
+        Button::Divide(n) => current_value.div_euclid(*n),
+        Button::Replace(a, b) => {
+            let (a, b) = (a.to_string(), b.to_string());
+            let digits = current_value.to_string();
+            let new_digits = digits.replace(&a, &b);
+            new_digits.parse().unwrap()
         }
-        pub fn apply(&mut self, button: &Button) {
-            let result = match button {
-                Button::Append(n) => self.state * 10 + n,
-                Button::Multiply(n) => self.state * n,
-                Button::Divide(n) => self.state.div_euclid(*n),
-                Button::Replace(a, b) => {
-                    let (a, b) = (a.to_string(), b.to_string());
-                    let digits = self.state.to_string();
-                    let new_digits = digits.replace(&a, &b);
-                    new_digits.parse().unwrap()
-                }
-                Button::Octalify => {
-                    let octal_digits = format!("{:o}", self.state);
-                    octal_digits.parse().unwrap()
-                }
-                Button::Backspace => self.state.div_euclid(10),
-            };
-            if result > self.display_max {
-                return;
-            }
-            self.state = result;
+        Button::Octalify => {
+            let octal_digits = format!("{:o}", current_value);
+            octal_digits.parse().unwrap()
         }
-        pub fn state(&self) -> i64 {
-            self.state
-        }
+        Button::Backspace => current_value.div_euclid(10),
+    };
+    if next_value > display_max {
+        current_value
+    } else {
+        next_value
     }
 }
 

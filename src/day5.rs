@@ -1,3 +1,5 @@
+use itertools::Itertools;
+
 pub fn part1() {
     let buttons = {
         let mut parser = parser::Parser::new();
@@ -5,17 +7,54 @@ pub fn part1() {
         parser.consume_program();
         parser.buttons().to_vec()
     };
-    dbg!(buttons);
+    let buttons_str = buttons.iter().map(|b| b.to_string()).join(" ");
+    println!("buttons: {buttons_str}");
+    let mut reachable_numbers: std::collections::HashMap<i64, String> =
+        std::collections::HashMap::new();
+    for combo_length in 1..=3 {
+        println!("-- combo_length={combo_length} --");
+        for combo in itertools::repeat_n(buttons.iter(), combo_length).multi_cartesian_product() {
+            let sequence = combo.iter().map(|b| b.to_string()).join("\t");
+
+            let mut vm = vm::Vm::new(0);
+            for &button in combo.iter() {
+                vm.apply(button);
+            }
+            let output = vm.state();
+            reachable_numbers.entry(output).or_insert(sequence.clone());
+
+            println!("{sequence}\t -> {output}");
+        }
+    }
+    println!();
+    for (output, sequence) in reachable_numbers.iter().sorted() {
+        println!("{output}:\t {sequence}");
+    }
+    println!();
+    let total: i64 = reachable_numbers.iter().map(|(n, _)| n).sum();
+    println!("total: {total}");
 }
 
 #[derive(Debug, Clone)]
-pub enum Button {
+enum Button {
     Append(i64),
     Multiply(i64),
     Divide(i64),
     Replace(i64, i64),
     Octalify,
     Backspace,
+}
+impl std::fmt::Display for Button {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Button::Append(n) => write!(f, "[{n}]"),
+            Button::Multiply(n) => write!(f, "[*{n}]"),
+            Button::Divide(n) => write!(f, "[/{n}]"),
+            Button::Replace(a, b) => write!(f, "[{a}->{b}]"),
+            Button::Octalify => write!(f, "[oct]"),
+            Button::Backspace => write!(f, "[bksp]"),
+        }
+    }
 }
 
 mod vm {
@@ -25,7 +64,10 @@ mod vm {
         state: i64,
     }
     impl Vm {
-        pub fn apply(&mut self, button: Button) {
+        pub fn new(init_state: i64) -> Self {
+            Self { state: init_state }
+        }
+        pub fn apply(&mut self, button: &Button) {
             match button {
                 Button::Append(n) => {
                     self.state *= 10;
@@ -35,7 +77,7 @@ mod vm {
                     self.state *= n;
                 }
                 Button::Divide(n) => {
-                    self.state = self.state.div_euclid(n);
+                    self.state = self.state.div_euclid(*n);
                 }
                 Button::Replace(a, b) => {
                     let (a, b) = (a.to_string(), b.to_string());

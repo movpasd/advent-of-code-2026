@@ -24,12 +24,34 @@ pub fn part1() {
         .filter_map(|(&l, &deg)| (deg == 2).then_some(l))
         .collect();
 
-    let light_distances = calc_distances(connections, &corners);
+    let light_distances = calc_distances(&connections, &corners);
 
     println!("{:?}", light_distances.iter().max_by_key(|&(_, d)| d));
 }
 
-fn calc_distances(connections: Vec<(u64, u64)>, seeds: &[u64]) -> HashMap<u64, u64> {
+pub fn part2() {
+    // solution concept: triangulation. calculate distance of 2026 to all three known
+    // points, then solve this graphically (outside of code).
+
+    let connections = read_connections();
+
+    const TARGET_LIGHT: u64 = 2026;
+    const KNOWN_LIGHTS: [u64; 3] = [1, 2, 3];
+
+    for known_light in KNOWN_LIGHTS {
+        // technically I don't need to calculate every single distance, but I already
+        // have a function too, so whatever. if I really wanted to I guess I'd add a
+        // `stop_search_at: Option<u64>`. could even have done a two-way search.
+        let light_distances = calc_distances(&connections, &[known_light]);
+        let target_distance = light_distances.get(&2026).unwrap();
+        println!("light #{known_light}: distance {target_distance}");
+    }
+    
+    // after running this, sadly, this solution doesn't work, because Manhattan distance
+    // circles can be degenerate.
+}
+
+fn calc_distances(connections: &[(u64, u64)], seeds: &[u64]) -> HashMap<u64, u64> {
     let connections_by_light = {
         let mut connections_by_light = HashMap::<u64, HashSet<u64>>::new();
         for &(lhs, rhs) in connections.iter() {

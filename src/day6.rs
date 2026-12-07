@@ -1,4 +1,6 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
+
+use itertools::Itertools;
 
 pub fn part1() {
     // solution concept: don't try to solve for the position of all the lights, this
@@ -35,25 +37,27 @@ pub fn part1() {
         .filter_map(|(&l, &deg)| (deg == 2).then_some(l))
         .collect();
 
-    {
+    let light_distances = {
         let mut light_distances = HashMap::<u64, u64>::new();
-        let mut wave_distance = 0;
-        let mut prev_wave_neighbours = Vec::<u64>::new();
-        prev_wave_neighbours.extend(corners);
+        let mut next_lights = VecDeque::<u64>::new();
+        for &corner in corners.iter() {
+            next_lights.push_back(corner);
+            light_distances.insert(corner, 0);
+        }
 
-        let mut this_wave = Vec::<u64>::new();
-        while !prev_wave_neighbours.is_empty() {
-            assert!(this_wave.is_empty());
-            while let Some(light) = prev_wave_neighbours.pop() {
-                light_distances.entry(light).or_insert({
-                    this_wave.push(light);
-                    wave_distance
+        while let Some(light) = next_lights.pop_front() {
+            let neighbours = connections_by_light.get(&light).unwrap();
+            let &this_distance = light_distances.get(&light).unwrap();
+            for &neighbour in neighbours {
+                light_distances.entry(neighbour).or_insert_with(|| {
+                    next_lights.push_back(neighbour);
+                    this_distance + 1
                 });
             }
-            prev_wave_neighbours.append(&mut this_wave);
-            wave_distance += 1;
         }
-    }
+        light_distances
+    };
+    println!("{:?}", light_distances.iter().max_by_key(|&(l, d)| d));
 }
 
 fn read_connections() -> Vec<(u64, u64)> {

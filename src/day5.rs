@@ -2,9 +2,10 @@ pub fn part1() {
     let buttons = {
         let mut parser = parser::Parser::new();
         parser.add_source(&std::fs::read("./data/day5_input.txt").unwrap());
-        // parser.parse_program();
-        // parser.buttons().to_vec()
+        parser.consume_program();
+        parser.buttons().to_vec()
     };
+    dbg!(buttons);
 }
 
 mod parser {
@@ -86,6 +87,7 @@ mod parser {
                 }
             }
             self.tokens.extend(tokens);
+            self.tokens.push(Token::Eof);
         }
         pub fn buttons(&self) -> &[Button] {
             &self.buttons
@@ -96,20 +98,94 @@ mod parser {
 
         // --
 
-        pub fn parse_program(&mut self) {
-            todo!()
+        pub fn consume_program(&mut self) {
+            loop {
+                dbg!(&self.buttons);
+                if self.button_starts() {
+                    self.consume_button();
+                } else if self.peek(0) == Some(Token::Eof) {
+                    break;
+                } else if self.peek(0) == None {
+                    self.error("unexpected end of token stream");
+                } else {
+                    self.error(&format!("invalid token: {:?}", self.peek(0)));
+                }
+            }
+        }
+
+        fn button_starts(&self) -> bool {
+            self.peek(0) == Some(Token::BracketOpen)
+        }
+        fn consume_button(&mut self) {
+            self.consume_only(Token::BracketOpen);
+            let button_start_token = self.consume();
+            match button_start_token {
+                Token::Number(n) => {
+                    if self.peek(0) == Some(Token::Arrow) {
+                        self.consume_only(Token::Arrow);
+                        let replace_from = n;
+                        let arrow_rhs = self.consume();
+                        let Token::Number(replace_to) = arrow_rhs else {
+                            self.error(&format!("invalid token for rhs of arrow: {arrow_rhs:?}"))
+                        };
+                        self.emit(Button::Replace(replace_from, replace_to));
+                    } else {
+                        self.emit(Button::Append(n));
+                    }
+                }
+                Token::Asterisk => {
+                    let asterisk_arg = self.consume();
+                    let Token::Number(n) = asterisk_arg else {
+                        self.error(&format!("invalid token after asterisk: {asterisk_arg:?}"));
+                    };
+                    self.emit(Button::Multiply(n));
+                }
+                Token::Slash => {
+                    let slash_arg = self.consume();
+                    let Token::Number(n) = slash_arg else {
+                        self.error(&format!("invalid token after slash: {slash_arg:?}"));
+                    };
+                    self.emit(Button::Divide(n));
+                }
+                Token::Oct => {
+                    self.emit(Button::Octalify);
+                }
+                Token::Bksp => {
+                    self.emit(Button::Backspace);
+                }
+                _ => self.error(&format!(
+                    "button command can't start with: {button_start_token:?}"
+                )),
+            }
+            self.consume_only(Token::BracketClose);
         }
 
         // --
 
-        fn error(&self, msg: &str) {
+        fn error(&self, msg: &str) -> ! {
             panic!("parse error: {msg}")
         }
-        fn consume(&mut self) {
+        fn consume(&mut self) -> Token {
+            let next_token = self
+                .peek(0)
+                .unwrap_or_else(|| self.error("nothing to consume"));
             self.cursor += 1;
+            next_token
         }
-        fn peek(&self, n: usize) -> Token {
-            todo!();
+        fn peek(&self, n: usize) -> Option<Token> {
+            self.tokens.get(self.cursor + n).cloned()
+        }
+        fn emit(&mut self, b: Button) {
+            self.buttons.push(b);
+        }
+
+        // --
+
+        fn consume_only(&mut self, t: Token) {
+            let next_token = self.consume();
+            if next_token != t {
+                self.error(&format!("wanted {t:?}, got {next_token:?}"));
+            }
         }
     }
 
@@ -119,7 +195,7 @@ mod parser {
         Multiply(i64),
         Divide(i64),
         Replace(i64, i64),
-        Octify,
+        Octalify,
         Backspace,
     }
 
@@ -133,5 +209,6 @@ mod parser {
         Oct,
         Bksp,
         Number(i64),
+        Eof,
     }
 }

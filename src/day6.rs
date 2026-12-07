@@ -1,7 +1,5 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 
-use itertools::Itertools;
-
 pub fn part1() {
     // solution concept: don't try to solve for the position of all the lights, this
     // will be way too hard. instead, calculate the degree of each light (number of
@@ -9,7 +7,10 @@ pub fn part1() {
     // (corners), 3 connections (edges), or 4 connections (in the middle); identify the
     // corners. then, navigate the tree to calculate the distance of each light to the
     // corners. whatever light is equidistant to all four corners is the centre.
+
     let connections = read_connections();
+
+    // find corners
     let light_degrees = {
         let mut light_degrees = HashMap::<u64, u64>::new();
         for &(l1, l2) in connections.iter() {
@@ -18,6 +19,17 @@ pub fn part1() {
         }
         light_degrees
     };
+    let corners: Vec<_> = light_degrees
+        .iter()
+        .filter_map(|(&l, &deg)| (deg == 2).then_some(l))
+        .collect();
+
+    let light_distances = calc_distances(connections, &corners);
+
+    println!("{:?}", light_distances.iter().max_by_key(|&(_, d)| d));
+}
+
+fn calc_distances(connections: Vec<(u64, u64)>, seeds: &[u64]) -> HashMap<u64, u64> {
     let connections_by_light = {
         let mut connections_by_light = HashMap::<u64, HashSet<u64>>::new();
         for &(lhs, rhs) in connections.iter() {
@@ -32,32 +44,25 @@ pub fn part1() {
         }
         connections_by_light
     };
-    let corners: Vec<_> = light_degrees
-        .iter()
-        .filter_map(|(&l, &deg)| (deg == 2).then_some(l))
-        .collect();
 
-    let light_distances = {
-        let mut light_distances = HashMap::<u64, u64>::new();
-        let mut next_lights = VecDeque::<u64>::new();
-        for &corner in corners.iter() {
-            next_lights.push_back(corner);
-            light_distances.insert(corner, 0);
-        }
+    let mut distances = HashMap::<u64, u64>::new();
+    let mut next_lights = VecDeque::<u64>::new();
+    for &seed in seeds.iter() {
+        next_lights.push_back(seed);
+        distances.insert(seed, 0);
+    }
 
-        while let Some(light) = next_lights.pop_front() {
-            let neighbours = connections_by_light.get(&light).unwrap();
-            let &this_distance = light_distances.get(&light).unwrap();
-            for &neighbour in neighbours {
-                light_distances.entry(neighbour).or_insert_with(|| {
-                    next_lights.push_back(neighbour);
-                    this_distance + 1
-                });
-            }
+    while let Some(light) = next_lights.pop_front() {
+        let neighbours = connections_by_light.get(&light).unwrap();
+        let &this_distance = distances.get(&light).unwrap();
+        for &neighbour in neighbours {
+            distances.entry(neighbour).or_insert_with(|| {
+                next_lights.push_back(neighbour);
+                this_distance + 1
+            });
         }
-        light_distances
-    };
-    println!("{:?}", light_distances.iter().max_by_key(|&(l, d)| d));
+    }
+    distances
 }
 
 fn read_connections() -> Vec<(u64, u64)> {

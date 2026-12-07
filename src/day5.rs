@@ -16,7 +16,7 @@ pub fn part1() {
         for combo in itertools::repeat_n(buttons.iter(), combo_length).multi_cartesian_product() {
             let sequence = combo.iter().map(|b| b.to_string()).join("\t");
 
-            let mut vm = vm::Vm::new(0);
+            let mut vm = vm::Vm::new(0, i64::MAX);
             for &button in combo.iter() {
                 vm.apply(button);
             }
@@ -34,6 +34,8 @@ pub fn part1() {
     let total: i64 = reachable_numbers.iter().map(|(n, _)| n).sum();
     println!("total: {total}");
 }
+
+fn part2() {}
 
 #[derive(Debug, Clone)]
 enum Button {
@@ -62,37 +64,36 @@ mod vm {
 
     pub struct Vm {
         state: i64,
+        display_max: i64,
     }
     impl Vm {
-        pub fn new(init_state: i64) -> Self {
-            Self { state: init_state }
+        pub fn new(init_state: i64, display_max: i64) -> Self {
+            Self {
+                state: init_state,
+                display_max,
+            }
         }
         pub fn apply(&mut self, button: &Button) {
-            match button {
-                Button::Append(n) => {
-                    self.state *= 10;
-                    self.state += n;
-                }
-                Button::Multiply(n) => {
-                    self.state *= n;
-                }
-                Button::Divide(n) => {
-                    self.state = self.state.div_euclid(*n);
-                }
+            let result = match button {
+                Button::Append(n) => self.state * 10 + n,
+                Button::Multiply(n) => self.state * n,
+                Button::Divide(n) => self.state.div_euclid(*n),
                 Button::Replace(a, b) => {
                     let (a, b) = (a.to_string(), b.to_string());
                     let digits = self.state.to_string();
                     let new_digits = digits.replace(&a, &b);
-                    self.state = new_digits.parse().unwrap();
+                    new_digits.parse().unwrap()
                 }
                 Button::Octalify => {
                     let octal_digits = format!("{:o}", self.state);
-                    self.state = octal_digits.parse().unwrap();
+                    octal_digits.parse().unwrap()
                 }
-                Button::Backspace => {
-                    self.state = self.state.div_euclid(10);
-                }
+                Button::Backspace => self.state.div_euclid(10),
+            };
+            if result > self.display_max {
+                return;
             }
+            self.state = result;
         }
         pub fn state(&self) -> i64 {
             self.state

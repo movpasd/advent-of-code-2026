@@ -27,69 +27,44 @@ pub fn part1() {
 }
 
 pub fn part2() {
-    // approach: walk through the entire grid, finding the co-ordinate of every node
-    // relative to a basis, and then transforming those relative co-ordinates to place
-    // the known lights where they need to end up.
+    // approach: define a slanted co-ordinate system by picking two corners, called the
+    // "reference corners", that share an edge; the co-ordinate of a point is (U, V),
+    // the respective Manahttan distances to these two corners. this is a valid
+    // co-ordinate system because the loci of constant distance to a corner forms a
+    // straight line over the square.
 
-    // to define the co-ordiante system, we pick a corner as the origin, specify it as
-    // (0, 0), and pick one of the nodes next to it as the "basis point", specified as
-    // (0, 1). the node connected to (0, 1) with degree 2 is (0, 2); the node connected
-    // to (0, 3) with degree 3 is (0, 3); and so on. this assigns relative co-ordinates
-    // to the whole "basis edge", the edge that the basis point belongs to.
+    // having found these slanted co-ordinates, it should be a matter of some matrix
+    // algebra to find the transformation to the problem's co-ordinate system.
 
-    // once we have these, we can get the co-ordinates of every point by calculating its
-    // distance R to the corner and R' to (0, R). because it's at a distance R from the
-    // corner, it must be of the form (x, R-x) for some x; we can convince ourselves
-    // geometrically that x = 2R'.
-
+    const SQUARE_SIZE: u64 = 40;
     let connections = read_connections();
-    let connections_by_light = calc_connections_by_light(&connections);
-    let degrees = calc_degrees(&connections);
 
-    const CORNER_LIGHTS: [u64; 4] = [776, 1347, 563, 772];
-    const ORIGIN: u64 = CORNER_LIGHTS[0];
-    println!("origin: {ORIGIN} -> (0, 0)");
+    // pick out the first reference corner
+    const CORNERS: [u64; 4] = [776, 1347, 563, 772];
+    let ref1 = CORNERS[0];
+    let us = calc_distances(&connections, &[ref1]);
+    println!("ref1: {ref1}");
 
-    // pick out a basis point
-    let &basis_point = connections_by_light
-        .get(&ORIGIN)
-        .unwrap()
+    // pick out the second reference corner
+    let ref2 = CORNERS
         .iter()
+        .copied()
+        .filter(|corner| us[&corner] == SQUARE_SIZE)
         .next()
         .unwrap();
-    println!("basis point: {basis_point:?} -> (0, 1)");
-
-    // walk x-axis edge
-    let basis_edge = {
-        let mut basis_edge = vec![ORIGIN, basis_point];
-        let mut previous_point = ORIGIN;
-        loop {
-            let &current_point = basis_edge.last().unwrap();
-            let Some(next_point) =
-                connections_by_light
-                    .get(&current_point)
-                    .and_then(|current_neighbours| {
-                        let next_point_candidates = current_neighbours
-                            .iter()
-                            .copied()
-                            .filter(|&neighbour| *degrees.get(&neighbour).unwrap() == 3)
-                            .filter(|&neighbour| neighbour != previous_point)
-                            .collect::<Vec<_>>();
-                        assert!(next_point_candidates.len() <= 1);
-                        next_point_candidates.get(0).copied()
-                    })
-            else {
-                break;
-            };
-            basis_edge.push(next_point);
-            previous_point = current_point;
-        }
-        basis_edge
-    };
-    println!("basis edge: {basis_edge:?}");
+    let vs = calc_distances(&connections, &[ref2]);
+    println!("ref2: {ref2}");
 
     const TARGET_LIGHT: u64 = 2026;
     const KNOWN_LIGHTS: [u64; 3] = [1, 2, 3];
+
+    println!("target: ({}, {})", us[&TARGET_LIGHT], vs[&TARGET_LIGHT]);
+    for &known_light in KNOWN_LIGHTS.iter() {
+        println!(
+            "light #{}: ({}, {})",
+            known_light, us[&known_light], vs[&known_light]
+        );
+    }
 }
 
 fn calc_degrees(connections: &[(u64, u64)]) -> HashMap<u64, u64> {

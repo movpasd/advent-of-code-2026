@@ -23,10 +23,14 @@ pub fn part1() {
         .iter()
         .filter_map(|(&l, &deg)| (deg == 2).then_some(l))
         .collect();
+    println!("corners: {corners:?}");
 
     let light_distances = calc_distances(&connections, &corners);
 
-    println!("{:?}", light_distances.iter().max_by_key(|&(_, d)| d));
+    println!(
+        "centre: {:?}",
+        light_distances.iter().max_by_key(|&(_, d)| d).unwrap()
+    );
 }
 
 pub fn part2() {
@@ -42,13 +46,31 @@ pub fn part2() {
         // technically I don't need to calculate every single distance, but I already
         // have a function too, so whatever. if I really wanted to I guess I'd add a
         // `stop_search_at: Option<u64>`. could even have done a two-way search.
-        let light_distances = calc_distances(&connections, &[known_light]);
-        let target_distance = light_distances.get(&2026).unwrap();
-        println!("light #{known_light}: distance {target_distance}");
+        let known_distances = calc_distances(&connections, &[known_light]);
+        let known_to_target = known_distances.get(&TARGET_LIGHT).unwrap();
+        println!("known light #{known_light} <-> target: {known_to_target}");
     }
-    
+
     // after running this, sadly, this solution doesn't work, because Manhattan distance
     // circles can be degenerate.
+
+    // to improve this solution, we could try finding Manhattan distances between the
+    // target and known lights and the corners or the centre, and just pile up the
+    // triangulations. we can try!
+
+    const CENTRE_LIGHT: u64 = 40;
+    const CORNER_LIGHTS: [u64; 4] = [776, 1347, 563, 772];
+
+    let centre_distances = calc_distances(&connections, &[CENTRE_LIGHT]);
+    for known_light in KNOWN_LIGHTS {
+        let centre_to_known = centre_distances.get(&known_light).unwrap();
+        println!("centre <-> known light #{known_light}: {centre_to_known}");
+    }
+    let centre_to_target = centre_distances.get(&TARGET_LIGHT).unwrap();
+    println!("centre <-> target: {centre_to_target}");
+
+    // still not enough. the points have been chosen so that this doesn't specify the
+    // centre.
 }
 
 fn calc_distances(connections: &[(u64, u64)], seeds: &[u64]) -> HashMap<u64, u64> {

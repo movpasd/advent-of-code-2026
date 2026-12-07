@@ -36,15 +36,38 @@ pub fn part1() {
 }
 
 pub fn part2() {
-    // let buttons = {
-    //     let mut parser = parser::Parser::new();
-    //     parser.add_source(&std::fs::read("./data/day5_input.txt").unwrap());
-    //     parser.consume_program();
-    //     parser.buttons().to_vec()
-    // };
+    let buttons = {
+        let mut parser = parser::Parser::new();
+        parser.add_source(&std::fs::read("./data/day5_input.txt").unwrap());
+        parser.consume_program();
+        parser.buttons().to_vec()
+    };
 
-    // let mut numbers_hit = std::collections::HashSet::<i64>::new();
-    // let mut current_stack = Vec::<Button>::new();
+    struct StackFrame {
+        button_id: usize,
+        value_after: i64,
+    }
+
+    let mut numbers_checked = std::collections::HashSet::<i64>::new();
+    let mut numbers_to_check = Vec::<i64>::new();
+    numbers_to_check.push(0);
+
+    // this vec can be re-used since it's empty at the end of each iteration
+    let mut new_numbers_to_check = Vec::<i64>::new();
+    while !numbers_to_check.is_empty() {
+        while let Some(number) = numbers_to_check.pop() {
+            if numbers_checked.contains(&number) {
+                continue;
+            }
+            for button in buttons.iter() {
+                new_numbers_to_check.push(hit_button(button, number, 9999));
+            }
+            numbers_checked.insert(number);
+        }
+        numbers_to_check.append(&mut new_numbers_to_check);
+    }
+    let count: i64 = numbers_checked.iter().sum();
+    println!("{count}");
 }
 
 #[derive(Debug, Clone)]

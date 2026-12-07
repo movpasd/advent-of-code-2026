@@ -11,15 +11,8 @@ pub fn part1() {
     let connections = read_connections();
 
     // find corners
-    let light_degrees = {
-        let mut light_degrees = HashMap::<u64, u64>::new();
-        for &(l1, l2) in connections.iter() {
-            *light_degrees.entry(l1).or_insert(0) += 1;
-            *light_degrees.entry(l2).or_insert(0) += 1;
-        }
-        light_degrees
-    };
-    let corners: Vec<_> = light_degrees
+    let degrees = calc_degrees(&connections);
+    let corners: Vec<_> = degrees
         .iter()
         .filter_map(|(&l, &deg)| (deg == 2).then_some(l))
         .collect();
@@ -34,6 +27,135 @@ pub fn part1() {
 }
 
 pub fn part2() {
+    // approach: walk through the entire grid, finding the co-ordinate of every node
+    // relative to a basis, and then transforming those relative co-ordinates to place
+    // the known lights where they need to end up.
+
+    // to define the co-ordiante system, we pick a corner as the origin, specify it as
+    // (0, 0), and pick one of the nodes next to it as the "basis point", specified as
+    // (0, 1). the node connected to (0, 1) with degree 2 is (0, 2); the node connected
+    // to (0, 3) with degree 3 is (0, 3); and so on. this assigns relative co-ordinates
+    // to the whole "basis edge", the edge that the basis point belongs to.
+
+    // once we have these, we can get the co-ordinates of every point by calculating its
+    // distance R to the corner and R' to (0, R). because it's at a distance R from the
+    // corner, it must be of the form (x, R-x) for some x; we can convince ourselves
+    // geometrically that x = 2R'.
+
+    let connections = read_connections();
+    let connections_by_light = calc_connections_by_light(&connections);
+    let degrees = calc_degrees(&connections);
+
+    const CORNER_LIGHTS: [u64; 4] = [776, 1347, 563, 772];
+    const ORIGIN: u64 = CORNER_LIGHTS[0];
+    println!("origin: {ORIGIN} -> (0, 0)");
+
+    // pick out a basis point
+    let &basis_point = connections_by_light
+        .get(&ORIGIN)
+        .unwrap()
+        .iter()
+        .next()
+        .unwrap();
+    println!("basis point: {basis_point:?} -> (0, 1)");
+
+    // walk x-axis edge
+    let basis_edge = {
+        let mut basis_edge = vec![ORIGIN, basis_point];
+        let mut previous_point = ORIGIN;
+        loop {
+            let &current_point = basis_edge.last().unwrap();
+            let Some(next_point) =
+                connections_by_light
+                    .get(&current_point)
+                    .and_then(|current_neighbours| {
+                        let next_point_candidates = current_neighbours
+                            .iter()
+                            .copied()
+                            .filter(|&neighbour| *degrees.get(&neighbour).unwrap() == 3)
+                            .filter(|&neighbour| neighbour != previous_point)
+                            .collect::<Vec<_>>();
+                        assert!(next_point_candidates.len() <= 1);
+                        next_point_candidates.get(0).copied()
+                    })
+            else {
+                break;
+            };
+            basis_edge.push(next_point);
+            previous_point = current_point;
+        }
+        basis_edge
+    };
+    println!("basis edge: {basis_edge:?}");
+
+    const TARGET_LIGHT: u64 = 2026;
+    const KNOWN_LIGHTS: [u64; 3] = [1, 2, 3];
+}
+
+fn calc_degrees(connections: &[(u64, u64)]) -> HashMap<u64, u64> {
+    let mut degrees = HashMap::<u64, u64>::new();
+    for &(l1, l2) in connections.iter() {
+        *degrees.entry(l1).or_insert(0) += 1;
+        *degrees.entry(l2).or_insert(0) += 1;
+    }
+    degrees
+}
+
+fn calc_connections_by_light(connections: &[(u64, u64)]) -> HashMap<u64, HashSet<u64>> {
+    let mut connections_by_light = HashMap::<u64, HashSet<u64>>::new();
+    for &(lhs, rhs) in connections.iter() {
+        connections_by_light
+            .entry(lhs)
+            .or_insert_with(|| HashSet::new())
+            .insert(rhs);
+        connections_by_light
+            .entry(rhs)
+            .or_insert_with(|| HashSet::new())
+            .insert(lhs);
+    }
+    connections_by_light
+}
+
+fn calc_distances(connections: &[(u64, u64)], seeds: &[u64]) -> HashMap<u64, u64> {
+    let connections_by_light = calc_connections_by_light(connections);
+
+    let mut distances = HashMap::<u64, u64>::new();
+    let mut next_lights = VecDeque::<u64>::new();
+    for &seed in seeds.iter() {
+        next_lights.push_back(seed);
+        distances.insert(seed, 0);
+    }
+
+    while let Some(light) = next_lights.pop_front() {
+        let neighbours = connections_by_light.get(&light).unwrap();
+        let &this_distance = distances.get(&light).unwrap();
+        for &neighbour in neighbours {
+            distances.entry(neighbour).or_insert_with(|| {
+                next_lights.push_back(neighbour);
+                this_distance + 1
+            });
+        }
+    }
+    distances
+}
+
+fn read_connections() -> Vec<(u64, u64)> {
+    let file = std::fs::read_to_string("./data/day6_input.txt").unwrap();
+    let mut connections = Vec::<(u64, u64)>::new();
+    for line in file.lines() {
+        let (lhs, rhs) = line.split_once("-").unwrap();
+        let lhs_light = lhs.parse().unwrap();
+        for rhs_item in rhs.split(",") {
+            let rhs_light = rhs_item.parse().unwrap();
+            connections.push((lhs_light, rhs_light));
+        }
+    }
+    connections
+}
+
+// ---
+
+fn part2_first_attempt() {
     // solution concept: triangulation. calculate distance of 2026 to all three known
     // points, then solve this graphically (outside of code).
 
@@ -70,55 +192,5 @@ pub fn part2() {
     println!("centre <-> target: {centre_to_target}");
 
     // still not enough. the points have been chosen so that this doesn't specify the
-    // centre.
-}
-
-fn calc_distances(connections: &[(u64, u64)], seeds: &[u64]) -> HashMap<u64, u64> {
-    let connections_by_light = {
-        let mut connections_by_light = HashMap::<u64, HashSet<u64>>::new();
-        for &(lhs, rhs) in connections.iter() {
-            connections_by_light
-                .entry(lhs)
-                .or_insert_with(|| HashSet::new())
-                .insert(rhs);
-            connections_by_light
-                .entry(rhs)
-                .or_insert_with(|| HashSet::new())
-                .insert(lhs);
-        }
-        connections_by_light
-    };
-
-    let mut distances = HashMap::<u64, u64>::new();
-    let mut next_lights = VecDeque::<u64>::new();
-    for &seed in seeds.iter() {
-        next_lights.push_back(seed);
-        distances.insert(seed, 0);
-    }
-
-    while let Some(light) = next_lights.pop_front() {
-        let neighbours = connections_by_light.get(&light).unwrap();
-        let &this_distance = distances.get(&light).unwrap();
-        for &neighbour in neighbours {
-            distances.entry(neighbour).or_insert_with(|| {
-                next_lights.push_back(neighbour);
-                this_distance + 1
-            });
-        }
-    }
-    distances
-}
-
-fn read_connections() -> Vec<(u64, u64)> {
-    let file = std::fs::read_to_string("./data/day6_input.txt").unwrap();
-    let mut connections = Vec::<(u64, u64)>::new();
-    for line in file.lines() {
-        let (lhs, rhs) = line.split_once("-").unwrap();
-        let lhs_light = lhs.parse().unwrap();
-        for rhs_item in rhs.split(",") {
-            let rhs_light = rhs_item.parse().unwrap();
-            connections.push((lhs_light, rhs_light));
-        }
-    }
-    connections
+    // centre. gonna have to try something different.
 }

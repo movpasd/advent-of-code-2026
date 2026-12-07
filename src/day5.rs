@@ -8,7 +8,58 @@ pub fn part1() {
     dbg!(buttons);
 }
 
+#[derive(Debug, Clone)]
+pub enum Button {
+    Append(i64),
+    Multiply(i64),
+    Divide(i64),
+    Replace(i64, i64),
+    Octalify,
+    Backspace,
+}
+
+mod vm {
+    use super::Button;
+
+    pub struct Vm {
+        state: i64,
+    }
+    impl Vm {
+        pub fn apply(&mut self, button: Button) {
+            match button {
+                Button::Append(n) => {
+                    self.state *= 10;
+                    self.state += n;
+                }
+                Button::Multiply(n) => {
+                    self.state *= n;
+                }
+                Button::Divide(n) => {
+                    self.state = self.state.div_euclid(n);
+                }
+                Button::Replace(a, b) => {
+                    let (a, b) = (a.to_string(), b.to_string());
+                    let digits = self.state.to_string();
+                    let new_digits = digits.replace(&a, &b);
+                    self.state = new_digits.parse().unwrap();
+                }
+                Button::Octalify => {
+                    let octal_digits = format!("{:o}", self.state);
+                    self.state = octal_digits.parse().unwrap();
+                }
+                Button::Backspace => {
+                    self.state = self.state.div_euclid(10);
+                }
+            }
+        }
+        pub fn state(&self) -> i64 {
+            self.state
+        }
+    }
+}
+
 mod parser {
+    use super::Button;
     pub struct Parser {
         tokens: Vec<Token>,
         cursor: usize,
@@ -100,7 +151,6 @@ mod parser {
 
         pub fn consume_program(&mut self) {
             loop {
-                dbg!(&self.buttons);
                 if self.button_starts() {
                     self.consume_button();
                 } else if self.peek(0) == Some(Token::Eof) {
@@ -187,16 +237,6 @@ mod parser {
                 self.error(&format!("wanted {t:?}, got {next_token:?}"));
             }
         }
-    }
-
-    #[derive(Debug, Clone)]
-    pub enum Button {
-        Append(i64),
-        Multiply(i64),
-        Divide(i64),
-        Replace(i64, i64),
-        Octalify,
-        Backspace,
     }
 
     #[derive(Debug, Clone, PartialEq, Eq)]
